@@ -12,7 +12,7 @@ All analysis code will be written in R, with English comments and documentation,
 
 ## Project status
 
-Scripts 1-3 prepare metadata and energy-balance statistics. Scripts 4-7 produce the three figures and the mean diurnal-cycle dataset. Snow/ice sites are excluded throughout; see the workflow below.
+Scripts 1-3 prepare metadata and energy-balance statistics. Scripts 4-7 produce Figures 1-3 and the mean diurnal-cycle dataset. Script 8 evaluates soil heat flux sensitivity, and scripts 9 and 9.1 produce Figure 4 and Figure 4b. Snow/ice sites are excluded throughout; see the workflow below.
 
 ## Data
 
@@ -172,8 +172,11 @@ Run from the RStudio project root. The shared `R/site_selection_helpers.r` is lo
 | `R/5_mean_diurnal_cycle.r` | LE/H corrections and Rn/G mean diurnal cycles; `D:/EBC_study_data/mean_diurnal_cycle.csv` |
 | `R/6_figure_2.r` | Figure 2: four Rn-G versus LE+H panels, origin-constrained regressions and mean AE-TE |
 | `R/7_figure_3.r` | Figure 3: land-cover LE bars, including ONEFlux-HH and ONEFlux-DD, with secondary ET axis |
+| `R/8_G_sensitivity.r` | Six HH LE corrections for sites with at least 30 valid daily EBR values and all-period EBR in [0.95, 1.05]; `D:/EBC_study_data/G_sensitivity_HH.csv` |
+| `R/9_figure_4.r` | Figure 4: original versus corrected daily LE, six panels; also exports daily means |
+| `R/9.1_figure_4b.r` | Figure 4b: original versus corrected site-mean daily LE, with secondary ET axes |
 
-Figure outputs and summary CSVs are saved in `results/figures/` using the current Figure_1, Figure_2, and Figure_3 numbering. Figure 3 joins FLUXMET_DD LE_CORR by site/date, saving `daily_energy_balance_with_OFC_DD.csv` and `Figure_3_DD_join_audit.csv` under `D:/EBC_study_data`. Five-method bars use common finite dates and sqrt(number of paired days) site weights.
+Figure outputs and summary CSVs are saved in `results/figures/` using the current Figure_1, Figure_2, Figure_3, Figure_4, and Figure_4b numbering. Figure 3 joins FLUXMET_DD LE_CORR by site/date, saving `daily_energy_balance_with_OFC_DD.csv` and `Figure_3_DD_join_audit.csv` under `D:/EBC_study_data`. Five-method bars use common finite dates and sqrt(number of paired days) site weights.
 
 ### Snow/ice exclusion
 
@@ -196,3 +199,44 @@ These revisions change scripts only. Existing CSVs and images are not renamed, d
 ### Figure 2 minimum sample count
 
 `R/6_figure_2.r` joins `mean_diurnal_cycle_counts.csv` by site and time. A plotted point requires at least 100 contributing values for each of Rn, G, and that panel's LE and H series. These are marginal per-variable counts, not a guarantee of 100 common dates across variables. The threshold is inclusive and editable via `minimum_count`. Regression and mean differences use only retained points. The axes are AE = Rn-G and TE = LE+H (W m-2). Annotations report `AE-TE = mean(AE - TE)`, with positive values indicating underclosure. Light-gray x=0 and y=0 reference lines accompany the 1:1 and origin-constrained regression lines.
+
+## Soil heat flux sensitivity (script 8)
+
+Run after scripts 2 and 3. Script 8 requires `data.table` and loads script 3's shared methods without running its daily-output workflow. It reads `D:/EBC_study_data/daily_energy_balance.csv` and `results/energy_balance/site_energy_balance.csv`. A site must have at least **30 days with finite raw daytime EBR** (`minimum_valid_days <- 30L`) and a finite `all`-period `energy_balance_ratio` in **[0.95, 1.05]**, inclusive. Snow/ice sites remain excluded. This 30-day criterion is separate from Figure 2's 100-value threshold.
+
+The script reads each selected site's HH files and uses only dates with finite EBR in the daily dataset. It rechecks script 3's daily eligibility: a complete 48-interval day, finite Rn and G, observed G under the shared default, observed daytime LE/H, and nighttime LE/H with QC 0 or 1. Day is `SW_IN_POT > 50 W m-2`; night is `<= 50`. If fewer than 30 eligible dates remain after the HH recheck, the site is omitted and logged.
+
+Three soil heat flux scenarios use the same eligible dates: original `G`, `G_reduced = 0.5 * G`, and `G_non = 0`. For each scenario, both the daytime available energy and nighttime `Sn = sum(Rn - G - LE - H)` are recalculated. M2013 uses daytime EBR; this study uses the nighttime-constrained daytime EBR with denominator `sum(Rn - G)_day + Sn`. Finite ratios are bounded to [0.3, 1.7] before inversion, following script 3. Only daytime LE is multiplied by the correction factor; nighttime LE is unchanged. An undefined ratio gives missing corrected LE for that method/scenario for the whole day.
+
+Outputs are written outside the repository under `D:/EBC_study_data/`:
+
+- `G_sensitivity_HH.csv`: concatenated HH rows with `site_id`, `timestamp` (local-standard-time `TIMESTAMP_START`, YYYYMMDDhhmm), original `LE_MDS_F`, and six corrected columns: `LE_CORR_this_study_G`, `LE_CORR_this_study_G_reduced`, `LE_CORR_this_study_G_non`, `LE_CORR_M2013_G`, `LE_CORR_M2013_G_reduced`, and `LE_CORR_M2013_G_non`. LE units are W m-2.
+- `G_sensitivity_site_selection.csv`: candidate-site day counts, all-period EBR, and selection flags.
+- `G_sensitivity_site_audit.csv`: HH processing status, date counts, input paths, and exclusions.
+- `G_sensitivity_daily_diagnostics.csv`: daily correction diagnostics for each G scenario.
+
+## Daily and site-mean sensitivity figures (scripts 9 and 9.1)
+
+Install `data.table`, `ggplot2`, and `cowplot`, then run from the project root in this order:
+
+```r
+source("R/8_G_sensitivity.r")
+source("R/9_figure_4.r")
+source("R/9.1_figure_4b.r")
+```
+
+### Figure 4: one point per site-day
+
+Script 9 reads `G_sensitivity_HH.csv` and computes arithmetic daily means by site and start date. A daily mean requires all 48 expected half-hourly timestamps and finite values for all 48 intervals of that variable; incomplete days are not averaged with missing values removed. Each panel uses finite paired original and corrected daily means, so coverage can differ among panels.
+
+The x-axis is original daily LE and the y-axis is corrected daily LE (W m-2). The top row shows this study and the bottom row M2013; columns show original G, halved G, and zero G. Each panel includes a 1:1 line and an equally weighted, zero-intercept regression (`y = a*x`). Annotations show the corresponding equation, `Bias = mean(corrected - original)`, RMSD, and the number of site-days. R-squared is not reported.
+
+Outputs under `results/figures/` are `Figure_4.png`, `Figure_4.pdf`, `Figure_4_statistics.csv`, and `Figure_4_daily_means.csv`. The daily-means CSV is the input to script 9.1.
+
+### Figure 4b: one point per site
+
+Script 9.1 averages paired daily means within each site, using the same dates for original and corrected LE within each panel. The six-panel layout and zero-intercept regression are the same as Figure 4. Each site has equal weight in regression, bias, and RMSD; no sample-size weighting is applied. The annotation reports the number of sites instead of site-days, and R-squared is not reported.
+
+The primary axes show mean daily LE (W m-2). Secondary top x and right y axes show equivalent ET (mm day-1), using `ET = LE * 86400 / 2.45e6` with a fixed latent heat of vaporization of 2.45 MJ kg-1. The conversion constant is editable near the top of script 9.1.
+
+Outputs under `results/figures/` are `Figure_4b.png`, `Figure_4b.pdf`, `Figure_4b_statistics.csv`, and `Figure_4b_site_means.csv`. The site-means table includes each site's paired-day count, method, G scenario, and LE/ET means. Both figure scripts reapply snow/ice exclusion. Updating these scripts or this documentation does not regenerate existing results; run scripts 8, 9, and 9.1 to apply the current 30-day selection to the figures.
