@@ -1,7 +1,7 @@
 source(file.path("R", "site_selection_helpers.r"), local = TRUE)
 
 # Build site metadata and select sites using FLUXMET_DD variable headers.
-# Run from the project root: source("R/1_site_meta_data.r")
+# Run from the project root: source("R/01_site_meta_data.r")
 # Dependencies: base R only. Raw input files are never modified.
 
 # 1. User settings -------------------------------------------------------------
@@ -211,6 +211,7 @@ if (length(daily_files) > 0L) {
 
 site_metadata$n_FLUXMET_DD_files <- integer(nrow(site_metadata))
 for (column in presence_columns) site_metadata[[column]] <- FALSE
+site_metadata <- normalize_igbp(site_metadata)
 site_metadata$excluded_snow_ice <- is_snow_igbp(site_metadata$IGBP)
 site_metadata$selected_for_analysis <- FALSE
 
@@ -225,7 +226,7 @@ for (i in seq_len(nrow(site_metadata))) {
   site_metadata$selected_for_analysis[i] <- any(daily$has_required_variables) &&
     !site_metadata$excluded_snow_ice[i]
   if (site_metadata$excluded_snow_ice[i]) {
-    add_issue(site_id, "IGBP", "Snow/ice site excluded (SNO/SNW)", site_metadata$IGBP[i])
+    add_issue(site_id, "IGBP", "Snow/ice site excluded (first IGBP SNO/SNW)", site_metadata$IGBP[i])
   }
   if (nrow(daily) == 0L) {
     add_issue(site_id, "FLUXMET_DD", "No matching daily file; site excluded")

@@ -1,14 +1,13 @@
 source(file.path("R", "site_selection_helpers.r"), local = TRUE)
 
 # Figure 2: available energy versus turbulent heat flux in mean diurnal cycles.
-# Run from the project root after script 5: source("R/6_figure_2.r")
+# Run from the project root after script 07: source("R/08_figure_2.r")
 # Dependencies: data.table, ggplot2, cowplot.
-# Script preparation only: this file has not been executed.
 
 # 1. Editable settings ---------------------------------------------------------
-input_file <- "D:/EBC_study_data/mean_diurnal_cycle.csv"
-counts_file <- "D:/EBC_study_data/mean_diurnal_cycle_counts.csv"
-minimum_count <- 100L # Minimum contributing HH observations in each time bin.
+input_file <- file.path(Sys.getenv("EBC_DATA_DIR", "D:/EBC_study_data"), "mean_diurnal_cycle.csv")
+counts_file <- file.path(Sys.getenv("EBC_DATA_DIR", "D:/EBC_study_data"), "mean_diurnal_cycle_counts.csv")
+minimum_count <- 30L # Minimum contributing HH observations in each time bin.
 figure_dir <- file.path("results", "figures")
 figure_width <- 11
 figure_height <- 10
@@ -31,9 +30,9 @@ packages <- c("data.table", "ggplot2", "cowplot")
 missing_packages <- packages[!vapply(packages, requireNamespace, logical(1), quietly = TRUE)]
 if (length(missing_packages)) stop("Install required packages: ", paste(missing_packages, collapse = ", "))
 library(ggplot2)
-if (!file.exists(input_file)) stop("Run script 5 first; missing: ", input_file)
+if (!file.exists(input_file)) stop("Run script 07 first; missing: ", input_file)
 x <- data.table::fread(input_file, na.strings = c("", "NA"))
-x <- exclude_snow_sites(x)
+x <- select_analysis_sites(exclude_snow_sites(x))
 required <- c("site_id", "time", "Rn", "G", method_spec$LE_column, method_spec$H_column)
 if (!all(required %in% names(x))) stop("Missing required columns: ", paste(setdiff(required, names(x)), collapse = ", "))
 if (!nrow(x)) stop("The mean diurnal cycle dataset is empty")
@@ -44,22 +43,22 @@ if (!all(vapply(x[, numeric_columns, with = FALSE], is.numeric, logical(1)))) st
 # Counts are eligible dates contributing one HH observation at this time per day.
 # Match by site/time, never by row position. Apply the threshold separately to
 # Rn, G, and the panel's LE and H; these are marginal counts, not a count of
-# jointly observed dates (script 5 may use different dates for each method).
-if (!file.exists(counts_file)) stop("Run script 5 to generate counts: ", counts_file)
+# jointly observed dates (script 07 may use different dates for each method).
+if (!file.exists(counts_file)) stop("Run script 07 to generate counts: ", counts_file)
 if (length(minimum_count) != 1L || !is.finite(minimum_count) || minimum_count < 1) stop("Invalid minimum count")
 counts <- data.table::fread(counts_file, na.strings = c("", "NA"))
 count_columns <- paste0("n_days_", c("Rn", "G", method_spec$LE_column, method_spec$H_column))
-if (!all(c("site_id", "time", count_columns) %in% names(counts))) stop("Missing required count columns; rerun script 5")
+if (!all(c("site_id", "time", count_columns) %in% names(counts))) stop("Missing required count columns; rerun script 07")
 if (anyNA(counts$site_id) || anyNA(counts$time) || anyDuplicated(counts[, .(site_id, time)])) stop("Invalid count-table identifiers")
 for (column in count_columns) {
   if (!is.numeric(counts[[column]]) || any(!is.finite(counts[[column]])) ||
       any(counts[[column]] < 0 | counts[[column]] != floor(counts[[column]]))) stop("Invalid counts in ", column)
 }
 index <- match(paste(x$site_id, x$time, sep = "|"), paste(counts$site_id, counts$time, sep = "|"))
-if (anyNA(index)) stop("Some mean-cycle rows have no counts; regenerate both files with script 5")
+if (anyNA(index)) stop("Some mean-cycle rows have no counts; regenerate both files with script 07")
 aligned_counts <- counts[index]
 
-# One point = one site/time mean from script 5. No daily reaggregation,
+# One point = one site/time mean from step 07. No daily reaggregation,
 # daytime-only selection, outlier removal, or sqrt(n) weighting is applied.
 # Use finite x/y pairs with sufficient counts independently in each panel.
 # A missing value for another method does not remove this method's valid point.
@@ -88,7 +87,7 @@ fit_panel <- function(data, method) {
   }
   ae_minus_te <- if (nrow(data)) mean(data$available_energy - data$turbulent_flux) else NA_real_
   equation <- if (is.finite(slope)) sprintf("y = %.3fx", slope) else "Regression not estimable"
-  difference_text <- if (is.finite(ae_minus_te)) sprintf("AE-TE = %+.2f W/m²", ae_minus_te) else "AE-TE = NA"
+  difference_text <- if (is.finite(ae_minus_te)) sprintf("AE-TE = %+.2f W/m\u00B2", ae_minus_te) else "AE-TE = NA"
   list(
     model = model, slope = slope,
     label = paste(equation, difference_text,
@@ -146,8 +145,6 @@ figure_2 <- cowplot::plot_grid(panel_a, panel_b, panel_c, panel_d,
 dir.create(figure_dir, recursive = TRUE, showWarnings = FALSE)
 ggsave(file.path(figure_dir, "Figure_2.png"), figure_2,
        width = figure_width, height = figure_height, dpi = figure_dpi, bg = "white")
-ggsave(file.path(figure_dir, "Figure_2.pdf"), figure_2,
-       width = figure_width, height = figure_height, bg = "white")
 data.table::fwrite(data.table::rbindlist(lapply(fits, `[[`, "statistics")),
                    file.path(figure_dir, "Figure_2_regression_statistics.csv"), na = "")
-print(figure_2)
+if (interactive()) print(figure_2)

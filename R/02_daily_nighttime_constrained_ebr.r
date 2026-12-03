@@ -1,18 +1,21 @@
 source(file.path("R", "site_selection_helpers.r"), local = TRUE)
 
 # Daily evaluation of daytime and nighttime-constrained closure corrections.
-# Run from the project root after script 1:
-# source("R/3_daily_nighttime_constrained_ebr.r")
-# Dependency: data.table. This script was written, not executed, on preparation.
+# Run from the project root after script 01:
+# source("R/02_daily_nighttime_constrained_ebr.r")
+# Dependency: data.table. 
 # Method: user-supplied preprint_merged.pdf, Section 4.1, pp. 13-14, Eqs. 8-12.
 # The preprint bounds daytime EBR to [0.3, 1.7] before taking its reciprocal.
 # Apply the same bounds to both methods for this comparison. Night LE is unchanged.
 
+# Prepares all variable-eligible candidates. Script 03 determines the common
+# five-LE manuscript cohort; subsequent analyses restrict to that cohort.
+
 # 1. Settings ------------------------------------------------------------------
 fluxnet_dir <- Sys.getenv("FLUXNET_DATA_DIR", "D:/FLUXNET_DATA_20261130/extracted")
 metadata_file <- file.path("results", "metadata", "meta_selected_sites.rds")
-output_dir <- "D:/EBC_study_data"
-daytime_threshold <- 50 # Day: SW_IN_POT > 50; night: <= 50 (not script 2's >=).
+output_dir <- Sys.getenv("EBC_DATA_DIR", "D:/EBC_study_data")
+daytime_threshold <- 50 # Day: SW_IN_POT > 50; night: <= 50 (not script 04's >=).
 ebr_bounds <- c(0.3, 1.7)
 require_observed_G <- TRUE # Require G_F_MDS_QC == 0 throughout the entire day.
 
@@ -34,7 +37,7 @@ read_daily_input <- function(file, extra_columns = character()) {
   missing <- setdiff(required, header)
   if (length(missing)) stop("Missing required columns: ", paste(missing, collapse = ", "))
   # Missing ONEFlux output must not silently change the input-day eligibility.
-  # Optional columns let script 5 reuse this reader for H_CORR as well.
+  # Optional columns let script 07 reuse this reader for H_CORR as well.
   optional <- unique(c("LE_CORR", extra_columns))
   selected <- unique(c(required, intersect(optional, header)))
   x <- withCallingHandlers(as.data.frame(data.table::fread(
@@ -154,7 +157,7 @@ daily_statistics <- function(x, site_id, date, threshold, bounds, observed_G) {
 run_daily_ebr <- function() {
   if (!requireNamespace("data.table", quietly = TRUE)) stop("Install data.table first")
   if (!dir.exists(fluxnet_dir)) stop("Missing FLUXNET data directory")
-  if (!file.exists(metadata_file)) stop("Run script 1 first: ", metadata_file)
+  if (!file.exists(metadata_file)) stop("Run script 01 first: ", metadata_file)
   if (length(ebr_bounds) != 2 || any(!is.finite(ebr_bounds)) ||
       ebr_bounds[1] <= 0 || ebr_bounds[2] < ebr_bounds[1]) stop("Invalid EBR bounds")
   meta <- exclude_snow_sites(readRDS(metadata_file))
@@ -164,7 +167,7 @@ run_daily_ebr <- function() {
   flags <- required_meta[-1]
   keep <- Reduce(`&`, lapply(meta[flags], function(z) !is.na(z) & z == TRUE))
   meta <- meta[keep, ]
-  if (!nrow(meta)) stop("No eligible selected sites; rerun script 1")
+  if (!nrow(meta)) stop("No eligible selected sites; rerun script 01")
   files <- sort(list.files(fluxnet_dir, pattern = "_FLUXNET_FLUXMET_HH_.*\\.csv$",
                            recursive = TRUE, full.names = TRUE))
   pattern <- "^.*_([A-Za-z]{2}-[A-Za-z0-9]+)_FLUXNET_FLUXMET_HH_.*[.]csv$"
@@ -227,8 +230,8 @@ run_daily_ebr <- function() {
   invisible(NULL)
 }
 
-# Script 5 loads these functions in a private environment without running this
-# workflow. Normal source("R/3_daily_nighttime_constrained_ebr.r") still runs it.
+# Script 07 loads these functions in a private environment without running this
+# workflow. Normal source("R/02_daily_nighttime_constrained_ebr.r") still runs it.
 if (!exists(".load_functions_only", inherits = FALSE) || !isTRUE(.load_functions_only)) {
   run_daily_ebr()
 }

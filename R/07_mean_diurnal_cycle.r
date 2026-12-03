@@ -1,21 +1,20 @@
 source(file.path("R", "site_selection_helpers.r"), local = TRUE)
 
 # Site-level mean diurnal cycles of original/corrected LE and H, plus Rn and G.
-# Run from the RStudio project root: source("R/5_mean_diurnal_cycle.r")
-# Requires data.table and script 3, but does not run script 3's output workflow.
-# Script preparation only: no analysis was executed when this file was written.
+# Run from the RStudio project root: source("R/07_mean_diurnal_cycle.r")
+# Requires data.table and script 02, but does not run script 02's output workflow.
 
-# 1. Reuse script 3's filtering, settings, and EBR calculations ------------------
-script_3 <- file.path("R", "3_daily_nighttime_constrained_ebr.r")
-if (!file.exists(script_3)) stop("Open the RStudio project; missing: ", script_3)
+# 1. Reuse script 02's filtering, settings, and EBR calculations ------------------
+daily_methods_file <- file.path("R", "02_daily_nighttime_constrained_ebr.r")
+if (!file.exists(daily_methods_file)) stop("Open the RStudio project; missing: ", daily_methods_file)
 methods <- new.env(parent = globalenv())
 methods$.load_functions_only <- TRUE
-sys.source(script_3, envir = methods)
+sys.source(daily_methods_file, envir = methods)
 
-# Defaults follow script 3 so the workflows use the same eligibility rules.
+# Defaults follow script 02 so the workflows use the same eligibility rules.
 fluxnet_dir <- methods$fluxnet_dir
 metadata_file <- methods$metadata_file
-output_dir <- "D:/EBC_study_data"
+output_dir <- Sys.getenv("EBC_DATA_DIR", "D:/EBC_study_data")
 daytime_threshold <- methods$daytime_threshold
 ebr_bounds <- methods$ebr_bounds
 require_observed_G <- methods$require_observed_G
@@ -30,17 +29,17 @@ flux_names <- c(
 
 # 2. Reconstruct corrected HH values for each eligible date ---------------------
 correct_half_hours <- function(x, daily_result, threshold) {
-  # Eligibility and bounded correction ratios come directly from script 3.
+  # Eligibility and bounded correction ratios come directly from step 02.
   # Apply each day's correction BEFORE averaging across dates.
   day <- x$SW_IN_POT > threshold
   correct <- function(flux, ratio) {
-    # Match script 3: an undefined daily ratio gives no result for that method
+    # Match script 02: an undefined daily ratio gives no result for that method
     # for the entire date, rather than silently averaging nighttime-only values.
     if (!is.finite(ratio)) return(rep(NA_real_, nrow(x)))
     flux[day] <- flux[day] / ratio
     flux
   }
-  # Match script 3's complete-day ONEFlux requirement, separately for LE and H.
+  # Match script 02's complete-day ONEFlux requirement, separately for LE and H.
   # A missing H_CORR day does not remove an otherwise valid LE_CORR day.
   oneflux_le <- if (all(is.finite(x$LE_CORR))) x$LE_CORR else rep(NA_real_, nrow(x))
   oneflux_h <- if (all(is.finite(x$H_CORR))) x$H_CORR else rep(NA_real_, nrow(x))
@@ -106,10 +105,10 @@ site_diurnal_cycle <- function(site_id, files) {
 run_mean_diurnal_cycle <- function() {
   if (!requireNamespace("data.table", quietly = TRUE)) stop("Install data.table first")
   if (!dir.exists(fluxnet_dir)) stop("Missing FLUXNET input directory")
-  if (!file.exists(metadata_file)) stop("Run script 1 first; missing: ", metadata_file)
+  if (!file.exists(metadata_file)) stop("Run script 01 first; missing: ", metadata_file)
   if (length(ebr_bounds) != 2L || any(!is.finite(ebr_bounds)) ||
       ebr_bounds[1] <= 0 || ebr_bounds[2] < ebr_bounds[1]) stop("Invalid EBR bounds")
-  meta <- exclude_snow_sites(readRDS(metadata_file))
+  meta <- select_analysis_sites(exclude_snow_sites(readRDS(metadata_file)))
   flags <- c("selected_for_analysis", "has_NETRAD", "has_G_F_MDS", "has_LE_F_MDS", "has_H_F_MDS")
   if (!all(c("site_id", flags) %in% names(meta))) stop("Unexpected selected-site metadata schema")
   if (anyNA(meta$site_id) || anyDuplicated(meta$site_id)) stop("Invalid site IDs")

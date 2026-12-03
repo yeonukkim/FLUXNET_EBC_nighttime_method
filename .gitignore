@@ -1,4 +1,15 @@
-.Rproj.user
+# Local R/RStudio state
+.Rproj.user/
 .Rhistory
 .RData
 .Ruserdata
+Rplots.pdf
+
+# Figure exports are PNG only.
+results/**/*.pdf
+
+# Keep raw flux data and large intermediate datasets outside version control.
+data/
+raw_data/
+EBC_study_data/
+*.zip

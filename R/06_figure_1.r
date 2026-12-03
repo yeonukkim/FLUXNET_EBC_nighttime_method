@@ -1,13 +1,13 @@
 source(file.path("R", "site_selection_helpers.r"), local = TRUE)
 
 # Figure 1: daytime EBR versus nighttime-constrained daytime EBR.
-# Run from the RStudio project root after generating the script-3 dataset:
-# source("R/4_figure_1.r")
+# Run from the RStudio project root after generating the script-02 dataset:
+# source("R/06_figure_1.r")
 # Dependencies: data.table, ggplot2, cowplot.
 # This script was written only; it was not executed during preparation.
 
 # 1. Editable settings ---------------------------------------------------------
-input_file <- "D:/EBC_study_data/daily_energy_balance.csv"
+input_file <- file.path(Sys.getenv("EBC_DATA_DIR", "D:/EBC_study_data"), "daily_energy_balance.csv")
 metadata_file <- file.path("results", "metadata", "meta_selected_sites.rds")
 figure_dir <- file.path("results", "figures")
 figure_width <- 12     # Inches.
@@ -27,7 +27,7 @@ daily_axis_limits <- c(0, 3)
 site_axis_limits <- NULL # Auto range for panel B; optional display-only override.
 adjusted_label <- "Nighttime-adjusted daytime EBR"
 
-# Keep this mapping consistent with R/2.1_land_cover_energy_balance.r.
+# Keep this mapping consistent with R/05_land_cover_energy_balance.r.
 land_cover_groups <- list(
   "Croplands" = c("CRO", "CVM"),
   "Grasslands" = "GRA",
@@ -50,10 +50,10 @@ missing_packages <- packages[!vapply(packages, requireNamespace, logical(1), qui
 if (length(missing_packages)) stop("Install required packages: ", paste(missing_packages, collapse = ", "))
 library(ggplot2)
 
-if (!file.exists(input_file)) stop("Run script 3 first; missing: ", input_file)
-if (!file.exists(metadata_file)) stop("Run script 1 first; missing: ", metadata_file)
+if (!file.exists(input_file)) stop("Run script 02 first; missing: ", input_file)
+if (!file.exists(metadata_file)) stop("Run script 01 first; missing: ", metadata_file)
 daily_input <- data.table::fread(input_file, na.strings = c("", "NA"))
-daily_input <- exclude_snow_sites(daily_input)
+daily_input <- select_analysis_sites(exclude_snow_sites(daily_input))
 required <- c("site_id", "Date", "EBR", "constrained_EBR")
 if (!all(required %in% names(daily_input))) stop("Unexpected daily dataset columns")
 if (!nrow(daily_input)) stop("The daily dataset is empty")
@@ -80,13 +80,13 @@ site_means <- summary_daily_data[, .(
 ), by = site_id]
 
 # 3. Land-cover summaries from SITE means, weighted by sqrt(valid paired days) --
-# n_days is specific to this daily dataset. It is not the HH count from script 2.
+# n_days is specific to this daily dataset. It is not the HH count from step 04.
 # Each site contributes one mean of bounded daily EBRs per method.
 # Panel C weights these site means, rather than pooling all daily observations.
-meta <- readRDS(metadata_file)
+meta <- normalize_igbp(readRDS(metadata_file))
 if (!all(c("site_id", "IGBP") %in% names(meta)) || anyNA(meta$site_id) ||
     anyDuplicated(meta$site_id)) stop("Invalid site metadata")
-site_means[, IGBP := trimws(as.character(meta$IGBP[match(site_id, meta$site_id)]))]
+site_means[, IGBP := first_igbp(meta$IGBP[match(site_id, meta$site_id)])]
 mapping <- data.table::rbindlist(lapply(names(land_cover_groups), function(group) {
   data.frame(IGBP = land_cover_groups[[group]], land_cover = group)
 }))
@@ -94,9 +94,10 @@ if (anyDuplicated(mapping$IGBP)) stop("IGBP mapping contains duplicates")
 site_means[, land_cover := mapping$land_cover[match(IGBP, mapping$IGBP)]]
 site_means[, weight := sqrt(n_days)]
 
-# Missing, multi-valued, or unmapped IGBP labels stay in the scatter plots but
-# are omitted from panel C, as in script 2.1. URB/WAT are not mapped.
+# Missing or unmapped first IGBP labels stay in the scatter plots but
+# are omitted from panel C, as in step 05. URB/WAT are not mapped.
 excluded_land_cover <- site_means[is.na(land_cover), .(site_id, IGBP, n_days)]
+assert_analysis_sites(site_means[!is.na(land_cover)], "Land-cover figure")
 bar_summary <- site_means[!is.na(land_cover), .(
   n_sites = .N, n_days = sum(n_days), sum_weights = sum(weight),
   EBR = sum(weight * EBR) / sum(weight),
@@ -110,7 +111,7 @@ bar_data <- data.table::melt(bar_summary, id.vars = c("land_cover", "n_sites", "
                              variable.name = "method", value.name = "weighted_mean_site_mean")
 bar_data[, method := factor(method, levels = c("EBR", "constrained_EBR"), labels = names(method_colors))]
 message("Panel C uses ", sum(bar_summary$n_sites), " sites; ", nrow(excluded_land_cover),
-        " sites have missing/multiple/unmapped IGBP labels.")
+        " sites have missing/unmapped first IGBP labels.")
 
 # 4. Scatter panels: no fitted regression or regression statistics --------------
 figure_theme <- theme_classic(base_size = base_font_size) +
@@ -184,8 +185,6 @@ figure_1 <- cowplot::plot_grid(top_row, bottom_row, ncol = 1, rel_heights = c(1.
 dir.create(figure_dir, recursive = TRUE, showWarnings = FALSE)
 ggsave(file.path(figure_dir, "Figure_1.png"), figure_1,
        width = figure_width, height = figure_height, dpi = figure_dpi, bg = "white")
-ggsave(file.path(figure_dir, "Figure_1.pdf"), figure_1,
-       width = figure_width, height = figure_height, bg = "white")
 data.table::fwrite(site_means, file.path(figure_dir, "Figure_1_site_means.csv"), na = "")
 data.table::fwrite(bar_summary, file.path(figure_dir, "Figure_1_land_cover_means.csv"), na = "")
 data.table::fwrite(data.frame(mean_site_mean_EBR = mean_x,
@@ -193,4 +192,4 @@ data.table::fwrite(data.frame(mean_site_mean_EBR = mean_x,
                               n_sites = nrow(site_means)),
                    file.path(figure_dir, "Figure_1_reference_means.csv"), na = "")
 data.table::fwrite(excluded_land_cover, file.path(figure_dir, "Figure_1_unmapped_sites.csv"), na = "")
-print(figure_1)
+if (interactive()) print(figure_1)

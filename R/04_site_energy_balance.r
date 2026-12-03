@@ -1,7 +1,7 @@
 source(file.path("R", "site_selection_helpers.r"), local = TRUE)
 
 # Observed-only energy balance statistics by site, period, and IGBP class.
-# Run after script 1: source("R/2_site_energy_balance.r")
+# Run after script 03 publishes the common cohort: source("R/04_site_energy_balance.r")
 # Dependency: data.table (install.packages("data.table") if needed).
 # Inputs are never modified. Generated outputs are replaced on rerun.
 
@@ -123,8 +123,8 @@ run_energy_balance <- function(data_dir, metadata_file, output_dir,
                                night_threshold = 50, site_ids = NULL) {
   if (!requireNamespace("data.table", quietly = TRUE)) stop("Install the data.table package first.")
   if (!dir.exists(data_dir)) stop("Data directory does not exist: ", data_dir)
-  if (!file.exists(metadata_file)) stop("Run R/1_site_meta_data.r first: ", metadata_file)
-  meta <- exclude_snow_sites(readRDS(metadata_file))
+  if (!file.exists(metadata_file)) stop("Run R/01_site_meta_data.r first: ", metadata_file)
+  meta <- select_analysis_sites(exclude_snow_sites(readRDS(metadata_file)))
   if (!all(c("site_id", "IGBP", "has_G_F_MDS") %in% names(meta))) stop("Unexpected metadata schema")
   if (anyDuplicated(meta$site_id) || anyNA(meta$site_id)) stop("Invalid metadata site IDs")
   meta <- meta[!is.na(meta$has_G_F_MDS) & meta$has_G_F_MDS, ]
@@ -163,7 +163,7 @@ run_energy_balance <- function(data_dir, metadata_file, output_dir,
       p$n_identical_duplicates_removed <- n_read - nrow(x)
       p <- p[c("site_id", "IGBP", setdiff(names(p), c("site_id", "IGBP")))]
       list(stats = p, status = "processed", detail = if (!p$igbp_aggregation_eligible[1])
-        "Missing, multiple, or unrecognized IGBP; excluded from IGBP aggregation" else "")
+        "Missing or unrecognized first IGBP; excluded from IGBP aggregation" else "")
     }, error = function(e) list(stats = NULL, status = "excluded", detail = conditionMessage(e)))
     if (!is.null(result$stats)) stats[[length(stats) + 1L]] <- result$stats
     audit[[i]] <- data.frame(site_id = id, n_HH_files = length(site_files),
@@ -188,6 +188,8 @@ run_energy_balance <- function(data_dir, metadata_file, output_dir,
   invisible(list(site = site_stats, igbp = igbp_stats, audit = audit))
 }
 
-energy_balance_results <- run_energy_balance(
-  data_dir, metadata_file, output_dir, night_threshold
-)
+if (!exists(".load_functions_only", inherits = FALSE) || !isTRUE(.load_functions_only)) {
+  energy_balance_results <- run_energy_balance(
+    data_dir, metadata_file, output_dir, night_threshold
+  )
+}
