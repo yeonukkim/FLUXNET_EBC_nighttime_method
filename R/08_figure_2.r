@@ -20,7 +20,7 @@ regression_color <- "#D55E00"
 axis_limits <- NULL # NULL: full shared range; e.g. c(-150, 600) zooms all panels.
 
 method_spec <- data.frame(
-  method = c("Original (uncorrected)", "This study", "Mauder (M2013)", "ONEFlux (HH)"),
+  method = c("Original (uncorrected)", "This study", "Mauder (M2013)", "OFC-HH"),
   LE_column = c("LE_mds_F", "LE_CORR_this_study", "LE_CORR_mauder", "LE_CORR_ONEFLUX_HH"),
   H_column = c("H_mds_F", "H_CORR_this_study", "H_CORR_mauder", "H_CORR_ONEFLUX_HH")
 )
@@ -137,7 +137,7 @@ panel_b <- make_panel(panel_data[[2]], fits[[2]], method_spec$method[2])
 panel_c <- make_panel(panel_data[[3]], fits[[3]], method_spec$method[3])
 panel_d <- make_panel(panel_data[[4]], fits[[4]], method_spec$method[4])
 figure_2 <- cowplot::plot_grid(panel_a, panel_b, panel_c, panel_d,
-                              ncol = 2, labels = c("A", "B", "C", "D"),
+                              ncol = 2, labels = c("a", "b", "c", "d"),
                               label_size = 15, align = "hv", axis = "tblr")
 # Dashed black = 1:1; solid colored = regression forced through zero.
 

@@ -30,7 +30,7 @@ The numbered files can also be sourced individually in the order below. `run_all
 | --- | --- | --- |
 | 01 | `01_site_meta_data.r` | BIF metadata, DD variable availability, candidate sites |
 | 02 | `02_daily_nighttime_constrained_ebr.r` | Candidate daily EBRs and LE corrections |
-| 03 | `03_common_site_cohort.r` | Join ONEFlux-DD LE and publish the five-product common cohort |
+| 03 | `03_common_site_cohort.r` | Join OFC-DD LE and publish the five-product common cohort |
 | 04 | `04_site_energy_balance.r` | Observed HH energy-balance statistics by site/IGBP |
 | 05 | `05_land_cover_energy_balance.r` | Land-cover aggregation and Table 1 |
 | 06 | `06_figure_1.r` | Figure 1: daytime and nighttime-adjusted EBR |
@@ -55,7 +55,7 @@ This requires completed steps 01–05, 07, and 11. It does not update the cohort
 
 Candidates must have NETRAD, G_F_MDS, LE_F_MDS, and H_F_MDS together in at least one DD file header. Column availability does not itself demonstrate valid observations. For multiple IGBP codes, use the first semicolon-separated code after trimming whitespace and converting to uppercase; preserve the combined label as `IGBP_reported`. First refers to the serialized metadata label, not temporal precedence among BIF records. Sites whose selected code is SNO or SNW are excluded.
 
-Step 03 requires at least one common date with finite original LE, this-study LE, M2013 LE, ONEFlux-HH LE, and ONEFlux-DD LE. It writes `results/metadata/meta_analysis_sites.csv` and `.rds`, including `n_common_LE_days`. The cohort size is derived from the inputs, never forced to 501. Table 1 and Figures 1, 3, and 5 require every common site to contribute. Figures 2 and 4 apply additional eligibility criteria. Shared sites do not mean identical dates across analyses.
+Step 03 requires at least one common date with finite original LE, this-study LE, M2013 LE, OFC-HH LE, and OFC-DD LE. It writes `results/metadata/meta_analysis_sites.csv` and `.rds`, including `n_common_LE_days`. The cohort size is derived from the inputs, never forced to 501. Table 1 and Figures 1, 3, and 5 require every common site to contribute. Figures 2 and 4 apply additional eligibility criteria. Shared sites do not mean identical dates across analyses.
 
 | Land-cover group | First IGBP code |
 | --- | --- |
@@ -87,15 +87,15 @@ Sd = -Sn
 adjusted EBR = sum(LE + H)_day / (sum(Rn - G)_day + Sn)
 ```
 
-These equal-duration sample sums are proportional to integrated energy (multiply by 1800 s for J m-2). Both finite EBRs are bounded to [0.3, 1.7] before inversion. Daytime LE/H are divided by the relevant bounded ratio; nighttime fluxes are unchanged. Undefined factors yield missing corrected outputs. Daily means cover the full 24 h. Raw EBRs remain unbounded in the daily CSV. ONEFlux-HH daily LE requires all 48 finite LE_CORR values.
+These equal-duration sample sums are proportional to integrated energy (multiply by 1800 s for J m-2). Both finite EBRs are bounded to [0.3, 1.7] before inversion. Daytime LE/H are divided by the relevant bounded ratio; nighttime fluxes are unchanged. Undefined factors yield missing corrected outputs. Daily means cover the full 24 h. Raw EBRs remain unbounded in the daily CSV. OFC-HH daily LE requires all 48 finite LE_CORR values.
 
 Step 07 reuses these daily functions, producing 48 time bins per site for original/corrected LE and H, Rn, G, and per-variable contributing counts. ONEFlux LE/H each require their respective complete-day corrected records. Step 03 joins independently corrected DD LE_CORR by site/date; conflicting file versions are rejected rather than averaged.
 
 ### Figures
 
 - **Figure 1:** panel A uses raw EBR pairs with display-only limits. Panels B/C bound daily ratios to [0.3, 1.7] before computing site means. Panel B shows unweighted mean reference lines, without regression. Panel C weights site means within land cover by `sqrt(n_days)`.
-- **Figure 2:** original, this-study, M2013, and ONEFlux-HH mean diurnal AE (`Rn-G`) versus TE (`LE+H`). Each point needs at least 30 contributing values in each relevant Rn/G/LE/H series; these counts need not represent the same dates. Regression is through zero, with mean AE−TE and sample counts.
-- **Figure 3:** original, this-study, M2013, ONEFlux-HH, and ONEFlux-DD LE on common finite dates. Site means receive `sqrt(n_days)` weights within land cover. The ET axis uses `LE * 86400 / 2.45e6` in mm day-1.
+- **Figure 2:** original, this-study, M2013, and OFC-HH mean diurnal AE (`Rn-G`) versus TE (`LE+H`). Each point needs at least 30 contributing values in each relevant Rn/G/LE/H series; these counts need not represent the same dates. Regression is through zero, with mean AE−TE and sample counts.
+- **Figure 3:** original, this-study, M2013, OFC-HH, and OFC-DD LE on common finite dates. Site means receive `sqrt(n_days)` weights within land cover. The ET axis uses `LE * 86400 / 2.45e6` in mm day-1.
 - **Figure 4:** sites with all-period observed EBR in [0.95, 1.05] and at least 30 common valid dates across the five LE products. Four panels compare original versus corrected site means, with equal site weights, origin-constrained regression, signed bias, RMSD, and ET axes.
 - **Figure 5:** step 11 recomputes both methods for G, 0.5G, and zero G under the same original QC criteria. Dates require finite original LE and all six corrections. Step 12 computes signed daily `Delta LE = LE_CORR - LE_MDS_F`, averages within each site, and weights site means by `sqrt(n_days)`. One grouped bar panel compares This study and M2013; no absolute value, percent normalization, land-cover split, or additional minimum-day filter is applied. Every common site must contribute at least one paired day.
 

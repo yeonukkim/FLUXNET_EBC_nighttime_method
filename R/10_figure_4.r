@@ -26,7 +26,7 @@ figure_height <- 10
 n_columns <- 2
 panels <- data.frame(
   method = c("This study", "M2013", "OFC-HH", "OFC-DD"),
-  title = c("This study", "M2013", "ONEFlux-HH", "ONEFlux-DD"),
+  title = c("This study", "M2013", "OFC-HH", "OFC-DD"),
   x_column = rep("LE_MDS_F", 4),
   y_column = c("LE_CORR_this_study", "LE_CORR_M2013", "LE_CORR_OFC_HH", "LE_CORR_OFC_DD"),
   color = c("#0072B2", "#D55E00", "#009E73", "#CC79A7")
@@ -120,7 +120,7 @@ make_panel <- function(data, fit, spec) {
     hjust = 0, vjust = 1, size = 3, color = spec$color, fill = "white")
 }
 plots <- lapply(seq_len(nrow(panels)), function(i) make_panel(panel_data[[i]], fits[[i]], panels[i, ]))
-figure <- cowplot::plot_grid(plotlist = plots, ncol = n_columns, labels = LETTERS[seq_len(nrow(panels))],
+figure <- cowplot::plot_grid(plotlist = plots, ncol = n_columns, labels = letters[seq_len(nrow(panels))],
                              label_size = 14, align = "hv", axis = "tblr")
 dir.create(figure_dir, recursive = TRUE, showWarnings = FALSE)
 ggsave(file.path(figure_dir, paste0(figure_name, ".png")), figure,

@@ -174,10 +174,10 @@ panel_c <- ggplot(bar_data, aes(x = land_cover, y = weighted_mean_site_mean, fil
 
 # 6. Assemble the upper row first, then combine it with the lower panel ----------
 top_row <- cowplot::plot_grid(
-  panel_a, panel_b, nrow = 1, labels = c("A", "B"), label_size = 15,
+  panel_a, panel_b, nrow = 1, labels = c("a", "b"), label_size = 15,
   align = "hv", axis = "tblr"
 )
-bottom_row <- cowplot::plot_grid(panel_c, labels = "C", label_size = 15)
+bottom_row <- cowplot::plot_grid(panel_c, labels = "c", label_size = 15)
 figure_1 <- cowplot::plot_grid(top_row, bottom_row, ncol = 1, rel_heights = c(1.15, 1))
 
 # 7. Save the figure and the numbers used in it ---------------------------------
